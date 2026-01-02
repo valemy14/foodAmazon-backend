@@ -18,6 +18,7 @@ router.post('/', async(req,res) =>{
     const token = user.generateAuthToken()
     res.send({
         token: token,
+        _id: user._id,
         name: user.name,
         email:user.email
     });

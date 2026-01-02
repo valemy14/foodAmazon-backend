@@ -31,11 +31,21 @@ const userSchema = new mongoose.Schema({
     isAdmin:{
         type: Boolean,
         default: false
+    },
+
+    isDistributor:{
+        type: Boolean,
+        default: false
+    },
+
+    isSuperAdmin:{
+        type: Boolean,
+        default: false
     }
 })
 
 userSchema.methods.generateAuthToken = function() {
-const token = jwt.sign({ _id: this._id, name: this.name, email: this.email, password: this.password, isAdmin: this.isAdmin }, config.get('jwtPrivateKey'));
+const token = jwt.sign({ _id: this._id, name: this.name, email: this.email, password: this.password, isAdmin: this.isAdmin,isDistributor: this.isDistributor, isSuperAdmin: this.isSuperAdmin }, config.get('jwtPrivateKey'));
 return token;
 }
 

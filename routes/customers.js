@@ -3,13 +3,45 @@ const express = require('express')
 const router = express.Router()
 const auth = require('../middleware/auth')
 const admin = require('../middleware/admin')
+const distributor = require('../middleware/distributor')
 
 
 
-router.get('/get-all-customers', [auth, admin], async(req, res) =>{
+router.get('/get-all-customers', [auth, distributor], async(req, res) =>{
     const customer = await Customer.find().sort('firstName')
     res.send(customer)
 })
+
+router.get('/get-customer-details/:id', [auth, distributor], async(req, res) =>{
+    try {
+        const customer = await Customer.findById(req.params.id)
+        if (!customer) return res.status(404).send('Customer not found');
+
+        // Get customer's order history
+        const orders = await Order.find({ customer: req.params.id })
+            .sort({ orderDate: -1 })
+            .limit(10);
+
+        // Calculate customer statistics
+        const totalOrders = await Order.countDocuments({ customer: req.params.id });
+        const totalSpent = await Order.aggregate([
+            { $match: { customer: customer._id, orderStatus: 'Delivered' } },
+            { $group: { _id: null, total: { $sum: '$totalAmount' } } }
+        ]);
+
+        res.json({
+            customer,
+            orders,
+            statistics: {
+                totalOrders,
+                totalSpent: totalSpent[0]?.total || 0
+            }
+        });
+    } catch (error) {
+        res.status(500).send('Something went wrong: ' + error.message);
+    }
+})
+
 
 router.post('/create-all-customers', async(req, res) =>{
     const {error} = validate(req.body)
