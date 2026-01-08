@@ -12,10 +12,12 @@ const order = require('./routes/orders');
 const cart = require('./routes/carts');
 const wishlist = require('./routes/wishlists')
 const dashboard = require('./routes/dashboard');
+const superAdminDashboard = require('./routes/superadmin-dashboard');
 const notification = require('./routes/notifications')
 const review = require('./routes/reviews')
 const coupon = require('./routes/coupons')
 const message = require('./routes/messages')
+const inventory = require('./routes/inventory')
 const config = require('config');
 
 
@@ -52,16 +54,19 @@ app.use(express.json());
 app.use('/api/foodAmazondocuments/categories', category)
 app.use('/api/foodAmazondocuments/products', product)
 app.use('/api/foodAmazondocuments/customers', customer)
-app.use('/api/foodAmazondocuments/users/register', user)
+app.use('/api/foodAmazondocuments/users', user);
 app.use('/api/foodAmazondocuments/users/login', auth)
 app.use('/api/foodAmazondocuments/orders', order)
 app.use('/api/foodAmazondocuments/carts', cart)
 app.use('/api/foodAmazondocuments/wishlists', wishlist)
 app.use('/api/foodAmazondocuments/dashboard', dashboard)
+app.use('/api/foodAmazondocuments/supeAdmin-dashboard', superAdminDashboard);
 app.use('/api/foodAmazondocuments/notifications', notification)
 app.use('/api/foodAmazondocuments/reviews', review)
 app.use('/api/foodAmazondocuments/coupons', coupon)
-app.use('/api/foodAmazondocuments/mesages', message)
+app.use('/api/foodAmazondocuments/messages', message)
+app.use('/api/foodAmazondocuments/inventory', inventory)
+
 
 
 

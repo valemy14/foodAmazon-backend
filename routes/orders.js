@@ -2,6 +2,34 @@ const {Order, validate} = require('../models/order');
 const express = require('express');
 const router = express.Router();
 const axios = require('axios');
+const auth = require('../middleware/auth');
+const distributor = require('../middleware/distributor');
+const admin = require('../middleware/admin');
+
+// ==========================================
+// CREATE ORDER WITH PAYSTACK
+// ==========================================
+//  Helper function - allows both Distributor and SuperAdmin
+const checkDistributorOrSuperAdmin = (req, res, next) => {
+    if (!req.user.isDistributor && !req.user.isSuperAdmin) {
+        return res.status(403).send('Access denied. Distributor or Super Admin only.');
+    }
+    next();
+};
+
+// Get all orders (for distributors/superadmin)
+router.get('/', [auth, checkDistributorOrSuperAdmin], async (req, res) => {
+    try {
+        const orders = await Order.find()
+            .sort('-createdAt')
+            .populate('customerId', 'name email')
+            .limit(100);
+        res.send(orders);
+    } catch (error) {
+        res.status(500).send('Something went wrong: ' + error.message);
+    }
+});
+
 
 router.post('/create', async (req, res) => {
     try {
@@ -53,7 +81,7 @@ router.post('/create', async (req, res) => {
         } catch (paystackError) {
             // If Paystack fails, delete the order
             await Order.findByIdAndDelete(order._id);
-            throw paystackError; // Re-throw to outer catch
+            throw paystackError;
         }
 
     } catch (error) {
@@ -70,6 +98,9 @@ router.post('/create', async (req, res) => {
     }
 });
 
+// ==========================================
+// CONFIRM PAYMENT
+// ==========================================
 router.post('/confirm', async (req, res) => {
     try {
         const { reference } = req.body;
@@ -118,6 +149,9 @@ router.post('/confirm', async (req, res) => {
     }
 });
 
+// ==========================================
+// PAYSTACK WEBHOOK
+// ==========================================
 router.post('/webhook', express.json({ type: 'application/json' }), async (req, res) => {
     try {
         const event = req.body;
@@ -133,7 +167,131 @@ router.post('/webhook', express.json({ type: 'application/json' }), async (req, 
         res.sendStatus(200);
     } catch (error) {
         console.error('Webhook error:', error.message);
-        res.sendStatus(200); // Still return 200 to Paystack
+        res.sendStatus(200);
+    }
+});
+
+// ==========================================
+// GET ALL ORDERS (Distributor/Admin)
+// ==========================================
+router.get('/get-all-orders',[auth, checkDistributorOrSuperAdmin], async (req, res) => {
+    try {
+        const orders = await Order.find()
+            .populate('customerId', 'firstName lastName email')
+            .sort({ createdAt: -1 });
+        
+        res.send(orders);
+    } catch (error) {
+        res.status(500).send('Error fetching orders: ' + error.message);
+    }
+});
+
+// ==========================================
+// GET SINGLE ORDER BY ID
+// ==========================================
+router.get('/get-order/:id', auth, async (req, res) => {
+    try {
+        const order = await Order.findById(req.params.id)
+            .populate('customerId', 'firstName lastName email phoneNumber');
+        
+        if (!order) return res.status(404).send('Order not found');
+        
+        res.send(order);
+    } catch (error) {
+        res.status(500).send('Error fetching order: ' + error.message);
+    }
+});
+
+// ==========================================
+// GET ORDERS BY CUSTOMER ID
+// ==========================================
+router.get('/customer/:customerId', auth, async (req, res) => {
+    try {
+        const orders = await Order.find({ customerId: req.params.customerId })
+            .sort({ createdAt: -1 });
+        
+        res.send(orders);
+    } catch (error) {
+        res.status(500).send('Error fetching customer orders: ' + error.message);
+    }
+});
+
+// ==========================================
+// UPDATE ORDER DELIVERY STATUS
+// ==========================================
+router.put('/update-status/:id', [auth, distributor], async (req, res) => {
+    try {
+        const { deliveryStatus } = req.body;
+        
+        if (!deliveryStatus) {
+            return res.status(400).send('Delivery status is required');
+        }
+
+        const validStatuses = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
+        if (!validStatuses.includes(deliveryStatus)) {
+            return res.status(400).send('Invalid delivery status');
+        }
+
+        const order = await Order.findByIdAndUpdate(
+            req.params.id,
+            { deliveryStatus, updatedAt: new Date() },
+            { new: true }
+        );
+
+        if (!order) return res.status(404).send('Order not found');
+
+        res.json({
+            status: 'success',
+            message: 'Order status updated successfully',
+            order
+        });
+    } catch (error) {
+        res.status(500).send('Error updating order: ' + error.message);
+    }
+});
+
+// ==========================================
+// DELETE ORDER (Admin only)
+// ==========================================
+router.delete('/delete/:id', [auth, admin], async (req, res) => {
+    try {
+        const order = await Order.findByIdAndDelete(req.params.id);
+        
+        if (!order) return res.status(404).send('Order not found');
+        
+        res.json({
+            status: 'success',
+            message: 'Order deleted successfully'
+        });
+    } catch (error) {
+        res.status(500).send('Error deleting order: ' + error.message);
+    }
+});
+
+// ==========================================
+// GET ORDER STATISTICS (Distributor/Admin)
+// ==========================================
+router.get('/statistics', [auth, distributor], async (req, res) => {
+    try {
+        const totalOrders = await Order.countDocuments();
+        const pendingOrders = await Order.countDocuments({ deliveryStatus: 'pending' });
+        const deliveredOrders = await Order.countDocuments({ deliveryStatus: 'delivered' });
+        const cancelledOrders = await Order.countDocuments({ deliveryStatus: 'cancelled' });
+        
+        const totalRevenue = await Order.aggregate([
+            { $match: { paymentStatus: 'paid' } },
+            { $group: { _id: null, total: { $sum: '$totalAmount' } } }
+        ]);
+
+        res.json({
+            totalOrders,
+            pendingOrders,
+            deliveredOrders,
+            cancelledOrders,
+            totalRevenue: totalRevenue[0]?.total || 0
+        });
+    } catch (error) {
+        res.status(500).send('Error fetching statistics: ' + error.message);
     }
 });
 

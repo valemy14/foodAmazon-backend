@@ -6,13 +6,20 @@ const admin = require('../middleware/admin')
 const distributor = require('../middleware/distributor')
 
 
+// Helper function - allows both Distributor and SuperAdmin
+const checkDistributorOrSuperAdmin = (req, res, next) => {
+    if (!req.user.isDistributor && !req.user.isSuperAdmin) {
+        return res.status(403).send('Access denied. Distributor or Super Admin only.');
+    }
+    next();
+};
 
-router.get('/get-all-customers', [auth, distributor], async(req, res) =>{
+router.get('/get-all-customers', [auth, checkDistributorOrSuperAdmin], async(req, res) =>{
     const customer = await Customer.find().sort('firstName')
     res.send(customer)
 })
 
-router.get('/get-customer-details/:id', [auth, distributor], async(req, res) =>{
+router.get('/get-customer-details/:id', [auth, checkDistributorOrSuperAdmin], async(req, res) =>{
     try {
         const customer = await Customer.findById(req.params.id)
         if (!customer) return res.status(404).send('Customer not found');
@@ -43,7 +50,7 @@ router.get('/get-customer-details/:id', [auth, distributor], async(req, res) =>{
 })
 
 
-router.post('/create-all-customers', async(req, res) =>{
+router.post('/create-all-customers',[auth, checkDistributorOrSuperAdmin], async(req, res) =>{
     const {error} = validate(req.body)
     if (error) return res.status(400).send(error.details[0].message);
 
@@ -68,7 +75,7 @@ router.post('/create-all-customers', async(req, res) =>{
 })
 
  
-router.put('/update-customers/:id', auth, async(req, res) => {
+router.put('/update-customers/:id', [auth, checkDistributorOrSuperAdmin], async(req, res) => {
     const {error} = validate(req.body)
     if (error) return res.status(400).send(error.details[0].message);
 
@@ -110,7 +117,7 @@ router.delete('/delete-customer/:id',[auth, admin], async(req, res) => {
     })
 })
 
-router.get('/get-single-customer/:id', auth, async(req, res) =>{
+router.get('/get-single-customer/:id',  [auth, checkDistributorOrSuperAdmin], async(req, res) =>{
     const customer = await Customer.findById(req.params.id)
     if (!customer) return res.status(404).send('the customer with the given id not found');
 

@@ -4,8 +4,15 @@ const router = express.Router();
 const auth = require('../middleware/auth');
 const admin = require('../middleware/admin');
 
+
+const checkDistributorOrSuperAdmin = (req, res, next) => {
+    if (!req.user.isDistributor && !req.user.isSuperAdmin) {
+        return res.status(403).send('Access denied.');
+    }
+    next();
+};
 // Get all coupons
-router.get('/get-all-coupons', [auth, admin], async (req, res) => {
+router.get('/get-all-coupons', [auth, checkDistributorOrSuperAdmin], async (req, res) => {
     try {
         const coupons = await Coupon.find()
             .sort({ createdAt: -1 })
@@ -18,7 +25,7 @@ router.get('/get-all-coupons', [auth, admin], async (req, res) => {
 });
 
 // Get single coupon
-router.get('/get-coupon/:id', [auth, admin], async (req, res) => {
+router.get('/get-coupon/:id',[auth, checkDistributorOrSuperAdmin], async (req, res) => {
     try {
         const coupon = await Coupon.findById(req.params.id);
         if (!coupon) return res.status(404).send('Coupon not found');
@@ -30,7 +37,7 @@ router.get('/get-coupon/:id', [auth, admin], async (req, res) => {
 });
 
 // Validate coupon code (public - for checkout)
-router.post('/validate-code', async (req, res) => {
+router.post('/validate-code',[auth, checkDistributorOrSuperAdmin], async (req, res) => {
     try {
         const { code, orderAmount } = req.body;
         
@@ -58,7 +65,7 @@ router.post('/validate-code', async (req, res) => {
 });
 
 // Create coupon
-router.post('/create-coupon', [auth, admin], async (req, res) => {
+router.post('/create-coupon', [auth, checkDistributorOrSuperAdmin], async (req, res) => {
     try {
         const { error } = validateCoupon(req.body);
         if (error) return res.status(400).send(error.details[0].message);
@@ -94,7 +101,7 @@ router.post('/create-coupon', [auth, admin], async (req, res) => {
 });
 
 // Update coupon
-router.put('/update-coupon/:id', [auth, admin], async (req, res) => {
+router.put('/update-coupon/:id', [auth, checkDistributorOrSuperAdmin], async (req, res) => {
     try {
         const { error } = validateCoupon(req.body);
         if (error) return res.status(400).send(error.details[0].message);
@@ -129,7 +136,7 @@ router.put('/update-coupon/:id', [auth, admin], async (req, res) => {
 });
 
 // Delete coupon
-router.delete('/delete-coupon/:id', [auth, admin], async (req, res) => {
+router.delete('/delete-coupon/:id', [auth, checkDistributorOrSuperAdmin], async (req, res) => {
     try {
         const coupon = await Coupon.findByIdAndDelete(req.params.id);
         if (!coupon) return res.status(404).send('Coupon not found');
@@ -144,7 +151,7 @@ router.delete('/delete-coupon/:id', [auth, admin], async (req, res) => {
 });
 
 // Toggle coupon status
-router.put('/toggle-status/:id', [auth, admin], async (req, res) => {
+router.put('/toggle-status/:id', [auth, checkDistributorOrSuperAdmin], async (req, res) => {
     try {
         const coupon = await Coupon.findById(req.params.id);
         if (!coupon) return res.status(404).send('Coupon not found');
@@ -163,7 +170,7 @@ router.put('/toggle-status/:id', [auth, admin], async (req, res) => {
 });
 
 // Get coupon statistics
-router.get('/coupon-stats', [auth, admin], async (req, res) => {
+router.get('/coupon-stats', [auth, checkDistributorOrSuperAdmin], async (req, res) => {
     try {
         const total = await Coupon.countDocuments();
         const active = await Coupon.countDocuments({ status: 'active' });

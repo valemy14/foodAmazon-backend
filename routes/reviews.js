@@ -6,7 +6,27 @@ const router = express.Router();
 const auth = require('../middleware/auth');
 const distributor = require('../middleware/distributor');
 
-// Get all reviews (distributor/admin)
+// ROOT ROUTE - Get all reviews (for dashboard compatibility)
+router.get('/', [auth, distributor], async (req, res) => {
+    try {
+        const { status, rating } = req.query;
+        
+        let filter = {};
+        if (status) filter.status = status;
+        if (rating) filter.rating = parseInt(rating);
+
+        const reviews = await Review.find(filter)
+            .populate('product', 'productName productImage')
+            .populate('customer', 'firstName lastName email')
+            .sort({ createdAt: -1 });
+
+        res.send(reviews);
+    } catch (error) {
+        res.status(500).send('Something went wrong: ' + error.message);
+    }
+});
+
+// Get all reviews (alternate route)
 router.get('/get-all-reviews', [auth, distributor], async (req, res) => {
     try {
         const { status, rating } = req.query;
@@ -21,6 +41,34 @@ router.get('/get-all-reviews', [auth, distributor], async (req, res) => {
             .sort({ createdAt: -1 });
 
         res.send(reviews);
+    } catch (error) {
+        res.status(500).send('Something went wrong: ' + error.message);
+    }
+});
+
+// Get top rated review
+router.get('/top-rated', [auth, distributor], async (req, res) => {
+    try {
+        const topReview = await Review.findOne({ status: 'approved' })
+            .sort({ rating: -1, createdAt: -1 })
+            .populate('product', 'productName productImage')
+            .populate('customer', 'firstName lastName');
+
+        res.send(topReview || null);
+    } catch (error) {
+        res.status(500).send('Something went wrong: ' + error.message);
+    }
+});
+
+// Get worst rated review
+router.get('/worst-rated', [auth, distributor], async (req, res) => {
+    try {
+        const worstReview = await Review.findOne({ status: 'approved' })
+            .sort({ rating: 1, createdAt: -1 })
+            .populate('product', 'productName productImage')
+            .populate('customer', 'firstName lastName');
+
+        res.send(worstReview || null);
     } catch (error) {
         res.status(500).send('Something went wrong: ' + error.message);
     }

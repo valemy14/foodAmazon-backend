@@ -4,7 +4,20 @@ const router = express.Router();
 const auth = require('../middleware/auth');
 const distributor = require('../middleware/distributor');
 
-// Get all notifications for logged-in user
+// Get all notifications for logged-in user (ROOT ROUTE for dashboard)
+router.get('/', [auth, distributor], async (req, res) => {
+    try {
+        const notifications = await Notification.find({ user: req.user._id })
+            .sort({ createdAt: -1 })
+            .limit(50);
+
+        res.json(notifications);
+    } catch (error) {
+        res.status(500).send('Something went wrong: ' + error.message);
+    }
+});
+
+// Get all notifications for logged-in user (ALTERNATE ROUTE)
 router.get('/get-notifications', [auth, distributor], async (req, res) => {
     try {
         const notifications = await Notification.find({ user: req.user._id })
